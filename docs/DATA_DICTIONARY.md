@@ -1,45 +1,148 @@
 # Data Dictionary
 
-**Project:** DVN Group 7 — Consumer Price Index, Australia  
-**Maintained by:** Indigo Yufan Gong (Technical Documentarian)  
-**Last updated:** 2026-04-20  
+**Project:** DVN Group 7 — How Cost-of-Living Pressure Differs Across Australia
+**Maintained by:** Indigo Yufan Gong (Technical Documentarian)
+**Last updated:** 2026-05-21
+
+This document defines every variable used in the project — its **type**, **unit**, and **provenance** (which ABS publication, table, and series it comes from, or where it is derived in the notebook).
 
 ---
 
-## Source
+## 1. Sources
 
-| Field | Detail |
-|---|---|
-| **Publisher** | Australian Bureau of Statistics (ABS) |
-| **Publication title** | Consumer Price Index, Australia |
-| **Catalogue number** | 6401.0 |
-| **Latest release** | February 2026 (released 25 March 2026) |
-| **Access URL** | https://www.abs.gov.au/statistics/economy/price-indexes-and-inflation/consumer-price-index-australia/latest-release |
-| **Licence** | Creative Commons Attribution 4.0 International (CC BY 4.0) |
-| **Index reference period** | September 2025 = 100.0 |
-
----
-
-## 1. Core CPI Variables
-
-| Variable Name | Type | Unit | Description | Source Column / Series | Notes |
-|---|---|---|---|---|---|
-| `period` | date | YYYY-MM (monthly) or YYYY-Qq (quarterly) | Reference period for the observation | ABS Table headers | Converted to `datetime` on load |
-| `city` | string | — | One of eight capital cities, or `All Cities` (weighted average) | ABS geographic dimension | Values: `Sydney`, `Melbourne`, `Brisbane`, `Adelaide`, `Perth`, `Hobart`, `Darwin`, `Canberra`, `All Cities` |
-| `expenditure_group` | string | — | One of 12 ABS expenditure groups, or `All Groups` (headline CPI) | ABS row dimension | See Section 2 for full list |
-| `index_value` | float | Index points (Sep 2025 = 100.0) | CPI index level for a given period, city, and group | ABS published index number | Re-referenced to Sep 2025 = 100.0 |
-| `change_monthly_pct` | float | Percentage (%) | Month-on-month change in index value | Derived | Calculated as `(index_value / index_value.shift(1) - 1) * 100` |
-| `change_annual_pct` | float | Percentage (%) | Year-on-year change in index value | Derived | Calculated as `(index_value / index_value.shift(12) - 1) * 100` for monthly series |
-| `change_quarterly_pct` | float | Percentage (%) | Quarter-on-quarter change | Derived | Calculated as `(index_value / index_value.shift(1) - 1) * 100` on quarterly series |
-| `seasonally_adjusted` | boolean | — | Whether the observation is seasonally adjusted | ABS series flag | `True` for SA series; `False` for original |
+| Field | CPI | WPI |
+|---|---|---|
+| Publisher | Australian Bureau of Statistics (ABS) | Australian Bureau of Statistics (ABS) |
+| Publication | Consumer Price Index, Australia | Wage Price Index, Australia |
+| Catalogue number | 6401.0 | 6345.0 |
+| Latest release in repo | February 2026 | December 2025 quarter |
+| Coverage in this project | Apr 2024 – Mar 2026 (monthly); Sep 1948 – Mar 2026 (quarterly) | Sep 1997 – Dec 2025 (quarterly) |
+| Index reference period | September 2025 = 100.0 | September quarter 2020 = 100.0 |
+| Licence | CC BY 4.0 | CC BY 4.0 |
+| URL | https://www.abs.gov.au/statistics/economy/price-indexes-and-inflation/consumer-price-index-australia/latest-release | https://www.abs.gov.au/statistics/economy/price-indexes-and-inflation/wage-price-index-australia/latest-release |
 
 ---
 
-## 2. Expenditure Groups
+## 2. Provenance
 
-The ABS defines 12 expenditure groups that make up the headline CPI basket.
+The project uses 8 ABS time-series workbooks, stored as CSV folders under [data/](../data/). These are the **canonical source** for analysis.
 
-| Code | Group Name | Description |
+Each `_csv/` folder contains:
+
+- `Data1-Table 1.csv` — the time-series data (period × series matrix). CPI Table 11 is split across **`Data1` to `Data5`** (load and concatenate).
+- `Index-Table 1.csv` — series metadata (one row per series — see §3 for fields).
+- `Enquiries-Table 1.csv` — ABS contact info (ignore).
+
+### 2.1 CPI files (ABS Cat. 6401.0)
+
+| Source folder | ABS table | Title | Frequency | Geography |
+|---|---|---|---|---|
+| `data/CPI_Table1_csv/` | Table 1 | CPI: All Groups, Index numbers and Percentage change | Monthly | 8 capital cities + Australia |
+| `data/CPI_Table6_csv/` | Table 6 | CPI: Analytical Series, Weighted Average of Eight Capital Cities | Monthly | Australia (weighted 8-city average) |
+| `data/CPI_Table9_csv/` | Table 9 | CPI: Groups, Index Numbers by Capital City | Monthly | 8 capital cities × 11 groups |
+| `data/CPI_Table11_csv/` | Table 11 | CPI: Group, Sub-group and Expenditure Class, Annual percentage change, by Capital City | Monthly | 8 capital cities × ~90 sub-items |
+| `data/cpi_table17_csv/` | Table 17 | CPI: Quarterly All Groups, Index numbers and Percentage change | Quarterly | 8 capital cities + Australia |
+
+### 2.2 WPI files (ABS Cat. 6345.0)
+
+| Source folder | ABS table | Title | Frequency | Geography |
+|---|---|---|---|---|
+| `data/WPI_Table1_csv/` | Table 1 | Total Hourly Rates of Pay Excluding Bonuses: Sector, Original, Seasonally Adjusted and Trend | Quarterly | Australia × {Private, Public, Combined} |
+| `data/WPI_Table2b_csv/` | Table 2b | Total Hourly Rates of Pay Excluding Bonuses: All Sectors by State, Original | Quarterly | 8 states/territories |
+| `data/WPI_Table5b_csv/` | Table 5b | Total Hourly Rates of Pay Excluding Bonuses: Sector by Industry, Original | Quarterly | Australia × 19 ANZSIC industries × {Private, Public} |
+
+### 2.3 Raw ABS xlsx archives
+
+Earlier downloads of the same CPI release are also kept under `data/CPI-Australia/`, `data/CPI-Capital-cities/`, and `data/CPI-Quarterly/` (xlsx). These are retained for verification only.
+
+---
+
+## 3. ABS series schema
+
+Every column in an ABS `Data1` sheet corresponds to a single time series, identified by one row of the `Index` sheet. The metadata fields are:
+
+| Field | Type | Description | Example |
+|---|---|---|---|
+| `Data Item Description` | string | Semicolon-separated label: *measure ; group/item ; geography (; sector)* | `Index Numbers ; All groups CPI ; Sydney ;` |
+| `Series Type` | string | One of: `Original`, `Seasonally Adjusted`, `Trend` | `Original` |
+| `Series ID` | string | Unique ABS identifier — **primary key** for joining | `A130393720C` |
+| `Series Start` / `Series End` | date | Date range covered by the series | `Apr-2024` / `Mar-2026` |
+| `No. Obs.` | integer | Observation count | `24` |
+| `Unit` | string | `Index Numbers` or `Percent` | `Index Numbers` |
+| `Data Type` | string | `INDEX` (level) or `PERCENT` (change) | `INDEX` |
+| `Freq.` | string | `Month` or `Quarter` | `Month` |
+| `Collection Month` | integer | Reference month within the period | `1` |
+
+**Period axis** — first column of the `Data1` sheet, holds the reference period as an Excel date. Loaded as a `datetime` index in the notebook.
+
+---
+
+## 4. Variables used in this project
+
+### 4.1 CPI — index level and headline change
+
+| Variable (logical) | Type | Unit | ABS Source | Provenance notes |
+|---|---|---|---|---|
+| `cpi_index` | float | Index points (Sep 2025 = 100) | Table 1 / Table 9 / Table 17 | `Data Type = INDEX`, `Series Type = Original` |
+| `cpi_annual_pct` | float | Percentage (%) | Table 1 (monthly), Table 17 (quarterly) | Measure: `Percentage Change from Corresponding Month of Previous Year` |
+| `cpi_quarterly_pct` | float | Percentage (%) | Table 17 | Measure: `Percentage Change from Previous Period` |
+| `expenditure_group` | string (categorical) | — | Table 9 / Table 11 row dimension | One of 11 ABS groups (see §6) |
+| `city` | string (categorical) | — | Tables 1, 9, 11, 17 | One of 8 capital cities or `Australia` (see §7) |
+
+### 4.2 CPI — analytical series (Table 6 only)
+
+These are Seasonally Adjusted series the RBA uses to measure underlying inflation.
+
+| Variable | Type | Unit | ABS Series example | Description |
+|---|---|---|---|---|
+| `headline_cpi_pct` | float | % | `A130404536F` | All-groups CPI YoY change |
+| `trimmed_mean_pct` | float | % | `A130400382R` | YoY change after removing top/bottom 15% by weight |
+| `weighted_median_pct` | float | % | `A130400613L` | YoY change at the midpoint of the weight distribution |
+| `tradables_pct` | float | % | (Tradables YoY) | Items exposed to international competition |
+| `non_tradables_pct` | float | % | (Non-tradables YoY) | Domestic items |
+| `discretionary_pct` | float | % | (Discretionary YoY) | Non-essential spending |
+| `non_discretionary_pct` | float | % | (Non-Discretionary YoY) | Essential spending |
+| `goods_pct` / `services_pct` | float | % | (Market goods / services YoY) | Physical goods vs services split |
+
+### 4.3 WPI — wage index and change
+
+| Variable | Type | Unit | ABS Source | Provenance notes |
+|---|---|---|---|---|
+| `wpi_index` | float | Index points (Sep 2020 = 100) | WPI Tables 1, 2b, 5b | `Quarterly Index ; Total hourly rates of pay excluding bonuses ; …` |
+| `wpi_quarterly_pct` | float | % | WPI Tables 1, 2b, 5b | Measure: `Percentage Change from Previous Quarter` |
+| `wpi_annual_pct` | float | % | WPI Tables 1, 2b, 5b | Measure: `Percentage Change from Corresponding Quarter of Previous Year` |
+| `sector` | string (categorical) | — | WPI Table 1 | `Private`, `Public`, or `Private and Public` |
+| `state` | string (categorical) | — | WPI Table 2b | NSW, VIC, QLD, SA, WA, TAS, NT, ACT |
+| `industry` | string (categorical) | — | WPI Table 5b | One of 19 ANZSIC industries (Mining, Manufacturing, Construction, Retail trade, …) |
+
+---
+
+## 5. Derived variables
+
+Created during analysis in [`src/data_processing_and_analysis/CPI_vs_WPI_insights_analysis.ipynb`](../src/data_processing_and_analysis/CPI_vs_WPI_insights_analysis.ipynb). Not present in any ABS source.
+
+| Variable | Type | Created in (cell) | Source inputs | Description |
+|---|---|---|---|---|
+| `clean_t1`, `clean_t6`, `clean_t9`, `clean_t11` | DataFrame | `clean_abs_table()` helper | CPI Tables 1, 6, 9, 11 | Parsed ABS sheets with date index and series-description columns |
+| `clean_w1`, `clean_w2b`, `clean_w5b` | DataFrame | same helper | WPI Tables 1, 2b, 5b | Same, for WPI |
+| `combined_t11` | DataFrame | Table 11 section | Data1–Data5 sheets of Table 11 | Horizontal concat of the 5 Table 11 sub-item sheets |
+| `combined` (headline vs trimmed) | DataFrame | Table 6 section | `clean_t6` | Two-column frame: Headline CPI vs Trimmed Mean YoY % |
+| `annual_aus` | Series | Table 1 section | `clean_t1` | National YoY CPI % change |
+| `cat_df` | Series | Table 11 section | `combined_t11` | Average annual % change per expenditure group (latest period) |
+| `top10` | Series | sub-item section | `combined_t11` | Top 10 fastest-rising sub-items |
+| `overall` / `city_series` | dict → Series | Table 9 section | `clean_t9` | Overall annual CPI % change per city |
+| `heatmap_data` / `heat_df` | dict → DataFrame | Table 9 section | `clean_t9` | City × expenditure-group annual % change matrix |
+| `wpi_private`, `wpi_public`, `wpi_combined` | Series | Table 1 (WPI) | `clean_w1` | Per-sector quarterly WPI index |
+| `gap_df` | DataFrame | CPI vs WPI section | `cpi_annual` + `wpi_annual` (joined on date) | Real-wage-gap basis: CPI YoY vs WPI YoY |
+| `national_cpi` | float | hard-coded | — | Single national CPI YoY benchmark value (currently `3.8`); refreshed manually each ABS release |
+
+---
+
+## 6. Expenditure groups (11)
+
+The ABS defines 11 expenditure groups that make up the headline CPI basket.
+
+| Code | Group name | Description |
 |---|---|---|
 | `G01` | Food and non-alcoholic beverages | Groceries, fresh produce, restaurant meals |
 | `G02` | Alcohol and tobacco | Alcoholic drinks, tobacco products |
@@ -52,63 +155,30 @@ The ABS defines 12 expenditure groups that make up the headline CPI basket.
 | `G09` | Recreation and culture | Entertainment, travel, sport, arts |
 | `G10` | Education | Tuition fees, childcare |
 | `G11` | Insurance and financial services | Home/car/health insurance, bank fees |
-| `G12` | Alcohol and tobacco *(see G02)* | — |
 
 ---
 
-## 3. Analytical Series Variables
+## 7. Capital cities (8) and states (WPI)
 
-These are additional ABS series used to measure underlying inflation, stripping out volatile items.
-
-| Variable Name | Type | Unit | Description | Source | Notes |
-|---|---|---|---|---|---|
-| `trimmed_mean` | float | % change (annual or monthly) | Average CPI after removing the top and bottom 15% of price changes by weight | ABS analytical series | Smooths out extreme movements; preferred by RBA |
-| `weighted_median` | float | % change (annual or monthly) | The midpoint of the CPI weight distribution | ABS analytical series | More robust to outliers than headline CPI |
-| `tradables_pct` | float | % change | Price change for goods and services exposed to international competition | ABS analytical series | Reflects global supply/demand pressures |
-| `non_tradables_pct` | float | % change | Price change for domestic goods and services | ABS analytical series | Reflects domestic cost pressures |
-| `goods_pct` | float | % change | Price change for physical goods | ABS analytical series | — |
-| `services_pct` | float | % change | Price change for services | ABS analytical series | — |
-| `discretionary_pct` | float | % change | Price change for non-essential spending | ABS analytical series | — |
-| `non_discretionary_pct` | float | % change | Price change for essential spending | ABS analytical series | — |
-
----
-
-## 4. Derived / Engineered Variables
-
-Variables created during data cleaning and analysis (not directly from ABS releases).
-
-| Variable Name | Type | Unit | Description | Created by | Script Reference |
-|---|---|---|---|---|---|
-| `is_rebate_affected` | boolean | — | Flags periods where government electricity rebates distort the Housing group CPI | Desmond | `src/clean.py` |
-| `electricity_ex_rebate_pct` | float | % change | Electricity price change excluding the effect of government rebates | Desmond | `src/clean.py` |
-| `city_rank` | integer | — | Rank of city by annual CPI change within a given period (1 = highest inflation) | Desmond | `src/clean.py` |
-
----
-
-## 5. Data Collection Methods (ABS)
-
-The ABS collects CPI data through:
-
-- **Web-scraping** of retail and service provider websites
-- **Online and telephone retailer collections**
-- **Supermarket scanner data** (administrative data)
-- **Survey collections** for items not available digitally
-
----
-
-## 6. Known Limitations & Caveats
-
-| Issue | Detail |
+| CPI city | Corresponding WPI state |
 |---|---|
-| Electricity rebate distortion | Federal and state government electricity rebates from Jul 2025 significantly suppress the Housing group and headline CPI. Figures excluding rebates are provided in the analytical series. |
-| Monthly series start date | Monthly CPI series only begins June 2024. Prior data is quarterly only. |
-| Index re-referencing | ABS re-referenced the index to Sep 2025 = 100.0. Comparisons to pre-re-reference data require conversion factors (available in ABS appendices). |
-| Capital city scope | Data covers only the eight state/territory capital cities. Regional and rural price movements are not captured. |
+| Sydney | New South Wales (NSW) |
+| Melbourne | Victoria (VIC) |
+| Brisbane | Queensland (QLD) |
+| Adelaide | South Australia (SA) |
+| Perth | Western Australia (WA) |
+| Hobart | Tasmania (TAS) |
+| Darwin | Northern Territory (NT) |
+| Canberra | Australian Capital Territory (ACT) |
+
+Headline national figures use the label `Australia` (weighted average of the 8 capital cities).
 
 ---
 
-## 7. Citation
+## 8. Citations
 
 > Australian Bureau of Statistics. (2026). *Consumer Price Index, Australia, February 2026* (Cat. No. 6401.0). Commonwealth of Australia. https://www.abs.gov.au/statistics/economy/price-indexes-and-inflation/consumer-price-index-australia/latest-release
->
-> Licensed under [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/).
+
+> Australian Bureau of Statistics. (2026). *Wage Price Index, Australia, December 2025 quarter* (Cat. No. 6345.0). Commonwealth of Australia. https://www.abs.gov.au/statistics/economy/price-indexes-and-inflation/wage-price-index-australia/latest-release
+
+Both publications are licensed under [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/).

@@ -1,4 +1,4 @@
-# Design System — DVN Group 7: CPI Australia
+# Design System — DVN Group 7: How Cost-of-Living Pressure Differs Across Australia
 
 **Visual Designer:** Jacky Wang (Chen-Tai Wang)  
 **Tool:** Tableau Public  
@@ -9,7 +9,7 @@
 
 ## 1. Design Philosophy
 
-This dashboard is designed for **cost-of-living policymakers and economic policy advisors**. The visual language prioritises clarity, credibility, and evidence-based storytelling over decoration.
+This dashboard is designed for **Cost-of-Living Policymakers**. The visual language prioritises clarity, credibility, and evidence-based storytelling over decoration.
 
 **Design principles:**
 
@@ -123,10 +123,10 @@ Note: Housing uses Vermillion (`#D64045`) to align with the narrative emphasis o
 
 ### 4.1 Custom Palettes — Preferences.tps
 
-A `src/Preferences.tps` file is provided. To use:
+A `src/dashboard/Preferences.tps` file is provided. To use:
 
 1. Close Tableau Desktop
-2. Copy `src/Preferences.tps` to your **My Tableau Repository** folder (usually `Documents/My Tableau Repository/`)
+2. Copy `src/dashboard/Preferences.tps` to your **My Tableau Repository** folder (usually `Documents/My Tableau Repository/`)
 3. Reopen Tableau — the following palettes will appear under "Select Color Palette":
    - **DVN CPI vs WPI** — 2 colours for CPI/WPI comparison
    - **DVN Semantic** — 4 colours for directional indicators
@@ -229,7 +229,7 @@ Style: 8pt, `#9CA3AF`, italic. Positioned at the bottom of the dashboard.
 
 | File | Location | Purpose |
 |------|----------|---------|
-| Tableau palette | `src/Preferences.tps` | Custom colour palettes for Tableau Desktop |
+| Tableau palette | `src/dashboard/Preferences.tps` | Custom colour palettes for Tableau Desktop |
 | This document | `docs/DESIGN_SYSTEM.md` | Single source of truth for all visual decisions |
 | Accessibility audit | `docs/ACCESSIBILITY_AUDIT.md` | Post-deployment accessibility review |
 

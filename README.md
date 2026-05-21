@@ -1,4 +1,4 @@
-# DVN Group 7 — Consumer Price Index, Australia
+# DVN Group 7 — How Cost-of-Living Pressure Differs Across Australia
 
 An interactive data visualisation dashboard exploring Australia's Consumer Price Index (CPI) trends across expenditure groups and capital cities (2024–2026).
 
@@ -8,14 +8,29 @@ Built for **36104 Data Visualisation** — Assignment 3, UTS.
 
 ## Project Overview
 
-This project visualises ABS CPI data to help [Persona: input after confirming] understand inflation patterns [What we really want to spread: input after confirming] across Australia's eight capital cities and twelve expenditure categories.
+This project — _"How Cost-of-Living Pressure Differs Across Australia"_ — uses ABS Cost Price Index (CPI) and Wage Price Index (WPI) data to help **Cost-of-Living Policymakers** identify where affordability pressure is strongest, why it differs across the country, and where more targeted responses are needed.
+
+> *"The cost of living is rising across Australia — but the pressure is not felt equally."*
+
+**What the dashboard reveals:**
+
+- **Inflation trends** — how inflation changes over time
+- **City differences** — which cities are under greater pressure
+- **Household costs** — which costs drive the most strain
+- **Wage context** — whether wages are keeping pace with inflation
+
+**Narrative arc (What → So What → What Next):**
+
+- **What** — Inflation remains elevated across Australia.
+- **So what** — Affordability pressure is not experienced equally across cities and household categories.
+- **What next** — Policy responses should focus on where inflation pressure is most concentrated.
 
 **Key questions explored:**
 
-- point 1
+- Are wages keeping pace with inflation across Australia? (CPI vs WPI)
 - Which expenditure groups are driving inflation?
 - How do price pressures differ across capital cities?
-- How do analytical series (trimmed mean, weighted median) compare to headline CPI?
+- Where is affordability pressure most concentrated?
 
 ---
 
@@ -28,26 +43,13 @@ DVN_Group7_Library/
 │   ├── DATA_DICTIONARY.md     # Variable definitions, types, and provenance
 │   └── DESIGN_SYSTEM.md       # Palette, typography, Tableau formatting rules
 ├── data/                      # Cleaned CSV files (derived from ABS releases)
-├── src/                       # Streamlit application source code
-│   └── Preferences.tps        # Tableau custom colour palettes (install per design system)
+├── src/                       # Application source code
+│   ├── data_processing_and_analysis/   # Exploratory analysis notebooks (CPI + WPI)
+│   └── dashboard/                      # Streamlit dashboard
+│       ├── app.py                      # Main entry point
+│       ├── components/                 # data_loader.py, theme.py, visuals.py
+│       └── Preferences.tps             # Tableau custom colour palettes (install per design system)
 └── .gitignore
-```
-
----
-
-## Getting Started
-
-### Prerequisites
-
-```bash
-pip install streamlit pandas plotly
-```
-
-### Run the Dashboard
-
-```bash
-cd src
-streamlit run app.py
 ```
 
 ---
@@ -71,7 +73,7 @@ For full variable definitions, data types, units, and transformation notes, see 
 
 ## Design System
 
-All visual decisions for the dashboard — colour palettes, typography, Tableau formatting rules, chart-specific guidelines, and accessibility standards — are defined in [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md). The companion file [src/Preferences.tps](src/Preferences.tps) provides the custom Tableau colour palettes referenced in that document; install instructions are in §4.1.
+All visual decisions for the dashboard — colour palettes, typography, Tableau formatting rules, chart-specific guidelines, and accessibility standards — are defined in [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md). The companion file [src/dashboard/Preferences.tps](src/dashboard/Preferences.tps) provides the custom Tableau colour palettes referenced in that document; install instructions are in §4.1.
 
 Use the design system as the single source of truth before authoring or modifying any visual.
 
@@ -84,7 +86,7 @@ Use the design system as the single source of truth before authoring or modifyin
 | Name                | Role                    | Responsibilities                                                            |
 | ------------------- | ----------------------- | --------------------------------------------------------------------------- |
 | Ying-Kai Liao (Kai) | Project Manager         | Sprint planning, Gantt, syncs, pitch coordination, video submission         |
-| Desmond             | Data Analyst            | Dataset inspection, cleaning, wage join, headline findings, data validation |
+| Desmond Kar Hou Lee | Data Analyst            | Dataset inspection, cleaning, wage join, headline findings, data validation |
 | Jacky               | Visual Designer         | Palette, typography, wireframes, design system, accessibility audit         |
 | Kripa               | Narrative Lead          | Policymaker persona, narrative arc, tooltip copy, presenter coaching        |
 | Dhrishita           | Dashboard Developer     | Tool setup, dashboard build, advanced features, deployment                  |
