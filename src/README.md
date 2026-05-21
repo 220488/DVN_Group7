@@ -1,20 +1,18 @@
 # src/
 
-This folder contains all source code for the Group 7 Streamlit dashboard.
+Application source code for the Group 7 cost-of-living dashboard.
 
 ## Folder Purpose
 
-| File | Purpose |
+| Path | Purpose |
 |---|---|
-| `app.py` | Main Streamlit entry point — run this to launch the dashboard |
-| `example.py` | Annotated walkthrough of coding conventions (not part of live dashboard) |
-| `clean.py` | Data cleaning script — reads raw xlsx from `../data/`, outputs cleaned CSVs |
-| `Preferences.tps` | Tableau custom colour palettes — install per `docs/DESIGN_SYSTEM.md` §4.1 |
-| `pages/` | (optional) Additional Streamlit pages if multi-page layout is used |
-| `utils/` | (optional) Helper modules for chart builders and shared transforms |
+| `data_processing_and_analysis/` | Exploratory analysis notebooks (e.g. `CPI_vs_WPI_insights_analysis.ipynb`) — CPI trends, expenditure groups, city comparison, CPI vs WPI real-wage gap |
+| `dashboard/` | Streamlit dashboard (`app.py` + `components/`) and the Tableau `Preferences.tps` colour palette file |
+| `dashboard/app.py` | Streamlit entry point — main dashboard application |
+| `dashboard/components/` | Internal modules: `data_loader.py`, `theme.py`, `visuals.py` |
+| `dashboard/Preferences.tps` | Tableau custom colour palettes — install per `docs/DESIGN_SYSTEM.md` §4.1 |
 
 ## Who works here
 
-**Dhrishita** — Dashboard Developer: `app.py`, `pages/`, `utils/`  
-**Desmond** — Data Analyst: `clean.py` (produces cleaned CSVs loaded by the dashboard)
-
+**Dhrishita** — Dashboard Developer: `dashboard/app.py`, `dashboard/components/`
+**Desmond Kar Hou Lee** — Data Analyst: `data_processing_and_analysis/` (notebooks that derive insights from cleaned ABS CSVs in `../data/`)
