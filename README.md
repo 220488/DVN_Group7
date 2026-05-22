@@ -85,13 +85,13 @@ Use the design system as the single source of truth before authoring or modifyin
 
 | Name                | Role                    | Responsibilities                                                            |
 | ------------------- | ----------------------- | --------------------------------------------------------------------------- |
-| Ying-Kai Liao (Kai) | Project Manager         | Sprint planning, Gantt, syncs, pitch coordination, video submission         |
+| Ying-Kai Liao (Kai) | Project Manager         | Sprint planning, Gantt, syncs, pitch coordination                           |
 | Desmond Kar Hou Lee | Data Analyst            | Dataset inspection, cleaning, wage join, headline findings, data validation |
 | Jacky               | Visual Designer         | Palette, typography, wireframes, design system, accessibility audit         |
 | Kripa               | Narrative Lead          | Policymaker persona, narrative arc, tooltip copy, presenter coaching        |
 | Dhrishita           | Dashboard Developer     | Tool setup, dashboard build, advanced features, deployment                  |
 | Shreeya             | Deck & Pitch Lead       | Slide deck, pitch structure, dry runs, rehearsal                            |
-| Indigo Yufan Gong   | Technical Documentarian | GitHub scaffolding, README, Data Dictionary, Credits, QA                    |
+| Indigo Yufan Gong   | Technical Documentarian | GitHub scaffolding, README, Data Dictionary, Credits, video submission      |
 
 ### Data Attribution
 
