@@ -4,7 +4,21 @@ CPI Australia — The Cost-of-Living Story
 DVN Group 7 · 2026
 
 Narrative arc: What → So What → What Next.
-Advanced features: context-aware filtering, modal sparklines, what-if slider.
+    What       — V1: are wages keeping pace with inflation?
+    What → So  — V2: how does pressure differ across cities?
+    So What    — V3: which household categories are rising fastest?
+    What Next  — V4: where is the pressure most concentrated?
+
+Three advanced features layered over the four core visuals:
+    1. Context-aware filtering   — sidebar selections re-shape every chart
+                                    AND every narrative paragraph.
+    2. Modal sparklines          — drill-in 12-month trend launched from V3.
+    3. What-if wage-growth slider — pushes a hypothetical wage line into V1
+                                    and drives the per-city gap chart (V5).
+
+This file is the only Streamlit-aware module. It owns layout, sidebar
+state, narrative copy, and CSS — chart construction lives in visuals.py,
+data shaping lives in data_loader.py, and design tokens live in theme.py.
 """
 import re
 import pandas as pd
@@ -15,7 +29,9 @@ from components import theme as T
 from components import visuals as viz
 
 
-# Page config
+# ─────────────────────────────────────────────────────────────────────────────
+# Page config — must be the first Streamlit call on the page
+# ─────────────────────────────────────────────────────────────────────────────
 st.set_page_config(
     page_title="CPI Australia — Cost-of-Living Story",
     page_icon="📈",
@@ -23,12 +39,18 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-# Custom CSS for KPI tiles, narrative styling, narrative tags
+# ─────────────────────────────────────────────────────────────────────────────
+# Custom CSS
+# Streamlit doesn't expose enough styling hooks for the report aesthetic
+# we want (KPI tiles, narrative tags, source footer), so we inject a small
+# stylesheet that references theme tokens to stay in sync with the charts.
+# ─────────────────────────────────────────────────────────────────────────────
 st.markdown(f"""
 <style>
 .block-container {{ padding-top: 2rem; padding-bottom: 3rem; max-width: 1400px; }}
 section[data-testid="stSidebar"] {{ background-color: {T.LIGHT_GREY}; }}
 
+/* KPI tile: rectangle with label / big number / sub-line */
 .kpi {{
     background: white; border: 1px solid {T.PALE_GREY};
     border-radius: 6px; padding: 14px 18px;
@@ -42,6 +64,7 @@ section[data-testid="stSidebar"] {{ background-color: {T.LIGHT_GREY}; }}
 }}
 .kpi-sub {{ font-size: 0.8rem; color: {T.MID_GREY}; margin-top: 2px; }}
 
+/* Narrative-arc pill that sits above each section heading */
 .narrative-tag {{
     display: inline-block; font-size: 0.72rem; letter-spacing: 0.08em;
     text-transform: uppercase; color: white; background: {T.NAVY};
@@ -62,7 +85,11 @@ h1 {{ color: {T.NAVY}; font-weight: 700; }}
 """, unsafe_allow_html=True)
 
 
+# ─────────────────────────────────────────────────────────────────────────────
+# Small HTML helpers
+# ─────────────────────────────────────────────────────────────────────────────
 def kpi_tile(label, value, sub=""):
+    """Render one KPI tile as inline HTML for st.markdown(unsafe_allow_html)."""
     return (f'<div class="kpi"><div class="kpi-label">{label}</div>'
             f'<div class="kpi-value">{value}</div>'
             f'<div class="kpi-sub">{sub}</div></div>')
@@ -70,22 +97,30 @@ def kpi_tile(label, value, sub=""):
 
 def _md_bold(text):
     """Convert **bold** and *italic* to HTML inside styled divs."""
+    # Streamlit's markdown isn't applied inside raw <div> blocks, so we
+    # promote the two emphases the narratives actually use ourselves.
     text = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", text)
     text = re.sub(r"(?<!\w)\*([^*\n]+?)\*(?!\w)", r"<em>\1</em>", text)
     return text
 
 
-# Load data (cached)
+# ─────────────────────────────────────────────────────────────────────────────
+# Load data (cached inside data_loader via @st.cache_data)
+# Spinner shown only on the first call per session; cached on rerun.
+# ─────────────────────────────────────────────────────────────────────────────
 with st.spinner("Loading ABS data…"):
-    cpi_monthly = dl.load_cpi_monthly()
-    cpi_annual = dl.load_cpi_annual_pct()
-    cpi_vs_wpi = dl.cpi_vs_wpi_joined()
-    wpi_q = dl.load_wpi_quarterly()
+    cpi_monthly = dl.load_cpi_monthly()      # V2 source
+    cpi_annual = dl.load_cpi_annual_pct()    # V3 + V4 + what-if source
+    cpi_vs_wpi = dl.cpi_vs_wpi_joined()      # V1 source
+    wpi_q = dl.load_wpi_quarterly()          # KPI strip
 
 
-# Compute latest snapshot
+# ─────────────────────────────────────────────────────────────────────────────
+# Compute latest snapshot — used by KPI strip and fastest-rising-group tile
+# ─────────────────────────────────────────────────────────────────────────────
 latest_date = cpi_monthly["date"].max()
 wpi_yoy_latest = wpi_q["wpi_yoy"].dropna().iloc[-1]
+# Average YoY across the 8 capitals for each top-level group, then rank.
 fastest_snap = (cpi_annual[(cpi_annual["date"] == latest_date)
                             & (cpi_annual["city"].isin(dl.CITIES))
                             & (cpi_annual["group"].isin(dl.TOP_LEVEL_GROUPS))]
@@ -93,7 +128,11 @@ fastest_snap = (cpi_annual[(cpi_annual["date"] == latest_date)
                 .sort_values(ascending=False))
 
 
-# ── Sidebar (Advanced Feature 1: context-aware filtering) ──
+# ═════════════════════════════════════════════════════════════════════════════
+# Sidebar (Advanced Feature 1: context-aware filtering)
+# Selections here flow into BOTH the charts and the narrative paragraphs,
+# so every paragraph stays in sync with what the reader is looking at.
+# ═════════════════════════════════════════════════════════════════════════════
 st.sidebar.markdown("### Filters")
 st.sidebar.caption("Selections update every chart **and** the narrative paragraphs.")
 
@@ -103,6 +142,8 @@ selected_city = st.sidebar.selectbox(
 selected_group = st.sidebar.selectbox(
     "Focus expenditure group", ["All Groups"] + dl.TOP_LEVEL_GROUPS, index=0,
 )
+# Date range is constrained to the monthly CPI range so V2's slider can never
+# request a window with no data on either end.
 date_min = cpi_monthly["date"].min().date()
 date_max = cpi_monthly["date"].max().date()
 date_range = st.sidebar.slider(
@@ -113,6 +154,7 @@ date_range = st.sidebar.slider(
 
 st.sidebar.markdown("---")
 st.sidebar.markdown("### What-if scenario")
+# Default to the latest actual WPI YoY so the chart "starts at reality".
 wage_growth = st.sidebar.slider(
     "Assumed wage growth %",
     min_value=0.0, max_value=8.0,
@@ -123,7 +165,9 @@ st.sidebar.markdown("---")
 st.sidebar.caption(f"**Data:** ABS CPI & WPI. Latest: {latest_date.strftime('%b %Y')}.")
 
 
-# ── Header ──
+# ═════════════════════════════════════════════════════════════════════════════
+# Header
+# ═════════════════════════════════════════════════════════════════════════════
 st.markdown("# CPI Australia: The Cost-of-Living Story")
 st.markdown(
     f"<p style='color:{T.MID_GREY}; margin-top:-12px;'>"
@@ -131,9 +175,18 @@ st.markdown(
     "</p>", unsafe_allow_html=True)
 
 
-# ── KPI strip ──
+# ═════════════════════════════════════════════════════════════════════════════
+# KPI strip — four headline numbers above the first visual
+# ═════════════════════════════════════════════════════════════════════════════
 def city_yoy(city):
-    """YoY CPI for a city. For 'Australia', average across the 8 capitals."""
+    """
+    YoY CPI for a city. For 'Australia', average across the 8 capitals.
+
+    Returns None when there's <13 months of data (can't compute a YoY).
+    The 'Australia' branch averages the latest month's level across cities
+    against the same calendar month one year prior, which mirrors how the
+    ABS national series behaves at the headline level.
+    """
     if city == "Australia":
         cities = cpi_monthly[cpi_monthly["city"].isin(dl.CITIES)]
         latest = cities["date"].max()
@@ -144,9 +197,11 @@ def city_yoy(city):
     sub = cpi_monthly[cpi_monthly["city"] == city].sort_values("date")
     if len(sub) < 13:
         return None
+    # iloc[-1] / iloc[-13] = 12-month percent change (current vs same month a year ago).
     return (sub["cpi_index"].iloc[-1] / sub["cpi_index"].iloc[-13] - 1) * 100
 
 focus_cpi = city_yoy(selected_city)
+# Positive gap = wages outpacing inflation; negative = real-wage erosion.
 gap_pp = (wpi_yoy_latest - focus_cpi) if focus_cpi is not None else None
 
 k1, k2, k3, k4 = st.columns(4)
@@ -159,6 +214,8 @@ with k2:
         f"{wpi_yoy_latest:.1f}%", "National · latest quarter"),
         unsafe_allow_html=True)
 with k3:
+    # Tile 3 is rendered inline (not via kpi_tile) so the value colour
+    # can switch between teal/vermillion based on the sign of the gap.
     if gap_pp is not None:
         color = T.DEEP_TEAL if gap_pp >= 0 else T.VERMILLION
         st.markdown(
@@ -173,7 +230,10 @@ with k4:
         f"+{fastest_snap.iloc[0]:.1f}% YoY"), unsafe_allow_html=True)
 
 
-# ── Visual 1 ──
+# ═════════════════════════════════════════════════════════════════════════════
+# Visual 1 — What: CPI vs WPI national trajectory
+# Includes the dashed what-if wage line driven by the sidebar slider.
+# ═════════════════════════════════════════════════════════════════════════════
 st.markdown("---")
 st.markdown('<span class="narrative-tag">What</span>', unsafe_allow_html=True)
 st.markdown("## Are wages keeping pace with inflation?")
@@ -181,6 +241,8 @@ st.markdown("## Are wages keeping pace with inflation?")
 fig1 = viz.v1_cpi_vs_wpi(cpi_vs_wpi, wage_param_pct=wage_growth)
 st.plotly_chart(fig1, use_container_width=True, config={"displayModeBar": False})
 
+# Narrative paragraph for V1 — always references the latest joint quarter
+# so the prose stays in lockstep with the rightmost point on the chart.
 latest_joint = cpi_vs_wpi.dropna().tail(1).iloc[0]
 joint_gap = latest_joint["wpi_yoy"] - latest_joint["cpi_yoy"]
 narrative_v1 = (
@@ -195,23 +257,29 @@ st.markdown(f'<div class="narrative-body">{_md_bold(narrative_v1)}</div>',
              unsafe_allow_html=True)
 
 
-# ── Visual 2 ──
+# ═════════════════════════════════════════════════════════════════════════════
+# Visual 2 — What → So What: city-level dispersion
+# Honours the sidebar date range and highlight-city selection.
+# ═════════════════════════════════════════════════════════════════════════════
 st.markdown("---")
 st.markdown('<span class="narrative-tag">What → So What</span>',
              unsafe_allow_html=True)
 st.markdown("## How does inflation pressure differ across capital cities?")
 
+# Apply the date-range filter before passing to the visual; the visual
+# itself computes YoY on whatever window it receives.
 cpi_m_range = cpi_monthly[
     (cpi_monthly["date"] >= pd.Timestamp(date_range[0]))
     & (cpi_monthly["date"] <= pd.Timestamp(date_range[1]))
 ]
 fig2 = viz.v2_city_comparison(
     cpi_m_range,
+    # When the user is looking at "Australia", treat every city as focused.
     highlight_city=selected_city if selected_city != "Australia" else None,
 )
 st.plotly_chart(fig2, use_container_width=True, config={"displayModeBar": False})
 
-# Per-city YoY for narrative
+# Per-city YoY at the latest month — drives the narrative paragraph below.
 latest_m = cpi_monthly["date"].max()
 m12 = cpi_monthly[cpi_monthly["date"] == latest_m].set_index("city")["cpi_index"]
 m0 = cpi_monthly[cpi_monthly["date"] == (latest_m - pd.DateOffset(years=1))]\
@@ -228,7 +296,10 @@ st.markdown(f'<div class="narrative-body">{_md_bold(narrative_v2)}</div>',
              unsafe_allow_html=True)
 
 
-# ── Visual 3 + drill-in modal (Advanced Feature 2) ──
+# ═════════════════════════════════════════════════════════════════════════════
+# Visual 3 + drill-in modal (Advanced Feature 2)
+# Layout: 3/4 chart, 1/4 drill-in control. Sparkline renders below.
+# ═════════════════════════════════════════════════════════════════════════════
 st.markdown("---")
 st.markdown('<span class="narrative-tag">So What</span>', unsafe_allow_html=True)
 st.markdown("## Which household costs are rising the fastest?")
@@ -244,15 +315,20 @@ with col_drill:
     st.caption("See the 12-month trend for any group.")
     drill_group = st.selectbox(
         "Group", dl.TOP_LEVEL_GROUPS,
+        # Default to Housing — the dashboard's signature finding.
         index=dl.TOP_LEVEL_GROUPS.index("Housing"),
         label_visibility="collapsed",
     )
+    # Button click writes the user's selection into session_state so the
+    # sparkline persists across reruns (Streamlit re-executes top-to-bottom
+    # on every interaction — session_state is how we remember anything).
     if st.button("📊 Show 12-month trend", use_container_width=True):
         st.session_state["show_modal"] = True
         st.session_state["modal_group"] = drill_group
         st.session_state["modal_city"] = selected_city
 
-# Sparkline trend (works on any Streamlit version)
+# Sparkline trend — rendered inside an expander instead of st.dialog so
+# the pattern works on every supported Streamlit version.
 if st.session_state.get("show_modal"):
     with st.expander("📊 12-month trend", expanded=True):
         g = st.session_state.get("modal_group", "Housing")
@@ -260,11 +336,12 @@ if st.session_state.get("show_modal"):
         fig_sp = viz.sparkline(cpi_annual, group=g, city=c)
         st.plotly_chart(fig_sp, use_container_width=True,
                          config={"displayModeBar": False})
+        # Manual close → reset the flag and rerun so the expander hides.
         if st.button("Close", key="close_spark"):
             st.session_state["show_modal"] = False
             st.rerun()
 
-# V3 narrative
+# V3 narrative — top-3 categories in the focus city (or national average).
 if selected_city == "Australia":
     rank_src = (cpi_annual[
         (cpi_annual["date"] == cpi_annual["date"].max())
@@ -288,7 +365,9 @@ st.markdown(f'<div class="narrative-body">{_md_bold(narrative_v3)}</div>',
              unsafe_allow_html=True)
 
 
-# ── Visual 4 ──
+# ═════════════════════════════════════════════════════════════════════════════
+# Visual 4 — What Next: city × group heatmap of concentrated pressure
+# ═════════════════════════════════════════════════════════════════════════════
 st.markdown("---")
 st.markdown('<span class="narrative-tag">What Next</span>',
              unsafe_allow_html=True)
@@ -297,6 +376,7 @@ st.markdown("## Where is affordability pressure most concentrated?")
 fig4 = viz.v4_pressure_heatmap(cpi_annual)
 st.plotly_chart(fig4, use_container_width=True, config={"displayModeBar": False})
 
+# Identify the single hottest (city, group) cell for the narrative call-out.
 hot = cpi_annual[(cpi_annual["date"] == cpi_annual["date"].max())
                   & (cpi_annual["city"].isin(dl.CITIES))
                   & (cpi_annual["group"].isin(dl.TOP_LEVEL_GROUPS))]\
@@ -310,7 +390,12 @@ st.markdown(f'<div class="narrative-body">{_md_bold(narrative_v4)}</div>',
              unsafe_allow_html=True)
 
 
-# ── What-if scenario (Advanced Feature 3) ──
+# ═════════════════════════════════════════════════════════════════════════════
+# What-if scenario (Advanced Feature 3)
+# Re-uses the sidebar wage_growth slider — same value drives V1's dashed
+# line AND this per-city gap chart, so the reader can flip between the
+# national view and the city breakdown without changing inputs.
+# ═════════════════════════════════════════════════════════════════════════════
 st.markdown("---")
 st.markdown('<span class="narrative-tag">Scenario · Advanced</span>',
              unsafe_allow_html=True)
@@ -324,6 +409,7 @@ st.markdown(
 fig5 = viz.whatif_real_wage_gap(cpi_annual, wage_growth_pct=wage_growth)
 st.plotly_chart(fig5, use_container_width=True, config={"displayModeBar": False})
 
+# Count winners / losers at the chosen wage rate for the narrative tally.
 sub_whatif = cpi_annual[
     (cpi_annual["date"] == cpi_annual["date"].max())
     & (cpi_annual["group"] == "All Groups CPI")
@@ -340,7 +426,9 @@ st.markdown(f'<div class="narrative-body">{_md_bold(narrative_whatif)}</div>',
              unsafe_allow_html=True)
 
 
-# ── Footer ──
+# ═════════════════════════════════════════════════════════════════════════════
+# Footer — source attribution + team line
+# ═════════════════════════════════════════════════════════════════════════════
 st.markdown(
     f"<div class='source-attrib'>{T.SOURCE_ATTRIBUTION}<br>"
     "DVN Group 7 · UTS MDSI 36104 · 2026</div>",
