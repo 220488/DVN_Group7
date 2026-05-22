@@ -119,22 +119,37 @@ These are Seasonally Adjusted series the RBA uses to measure underlying inflatio
 
 ## 5. Derived variables
 
-Created during analysis in [`src/data_processing_and_analysis/CPI_vs_WPI_insights_analysis.ipynb`](../src/data_processing_and_analysis/CPI_vs_WPI_insights_analysis.ipynb). Not present in any ABS source.
+Created during analysis in [`src/data_processing_and_analysis/CPI_vs_WPI_insights_analysis.ipynb`](../src/data_processing_and_analysis/CPI_vs_WPI_insights_analysis.ipynb). Not present in any ABS source file.
 
-| Variable | Type | Created in (cell) | Source inputs | Description |
+| Variable | Type | Created in | Source inputs | Description |
 |---|---|---|---|---|
-| `clean_t1`, `clean_t6`, `clean_t9`, `clean_t11` | DataFrame | `clean_abs_table()` helper | CPI Tables 1, 6, 9, 11 | Parsed ABS sheets with date index and series-description columns |
-| `clean_w1`, `clean_w2b`, `clean_w5b` | DataFrame | same helper | WPI Tables 1, 2b, 5b | Same, for WPI |
-| `combined_t11` | DataFrame | Table 11 section | Data1–Data5 sheets of Table 11 | Horizontal concat of the 5 Table 11 sub-item sheets |
-| `combined` (headline vs trimmed) | DataFrame | Table 6 section | `clean_t6` | Two-column frame: Headline CPI vs Trimmed Mean YoY % |
-| `annual_aus` | Series | Table 1 section | `clean_t1` | National YoY CPI % change |
-| `cat_df` | Series | Table 11 section | `combined_t11` | Average annual % change per expenditure group (latest period) |
-| `top10` | Series | sub-item section | `combined_t11` | Top 10 fastest-rising sub-items |
-| `overall` / `city_series` | dict → Series | Table 9 section | `clean_t9` | Overall annual CPI % change per city |
-| `heatmap_data` / `heat_df` | dict → DataFrame | Table 9 section | `clean_t9` | City × expenditure-group annual % change matrix |
-| `wpi_private`, `wpi_public`, `wpi_combined` | Series | Table 1 (WPI) | `clean_w1` | Per-sector quarterly WPI index |
-| `gap_df` | DataFrame | CPI vs WPI section | `cpi_annual` + `wpi_annual` (joined on date) | Real-wage-gap basis: CPI YoY vs WPI YoY |
-| `national_cpi` | float | hard-coded | — | Single national CPI YoY benchmark value (currently `3.8`); refreshed manually each ABS release |
+| `clean_t1` | DataFrame | `clean_abs_table()` | CPI_Table1.xlsx | Parsed Table 1 with datetime index, series-description column headers, numeric values. Shape: 24 rows × 27 cols |
+| `clean_t6` | DataFrame | `clean_abs_table()` | CPI_Table6.xlsx | Parsed Table 6. Shape: 24 rows × 171 cols |
+| `clean_t9` | DataFrame | `clean_abs_table()` | CPI_Table9.xlsx | Parsed Table 9. Shape: 24 rows × 96 cols |
+| `clean_t11` | DataFrame | `clean_abs_table()` | CPI_Table11.xlsx (single sheet) | Parsed Table 11 Data1 sheet only — used as base before combining |
+| `combined_t11` | DataFrame | Table 11 section | Data1–Data5 sheets of CPI_Table11.xlsx | Horizontal concatenation of all 5 Table 11 sheets. Shape: 91 rows × 1,056 cols. Full sub-category coverage across all 8 cities |
+| `clean_w1` | DataFrame | `clean_abs_table()` | WPI_Table1.xlsx, filtered `["2024":]` | Parsed national WPI. Shape: 8 rows × 27 cols |
+| `clean_w2b` | DataFrame | `clean_abs_table()` | WPI_Table2b.xlsx, filtered `["2024":]` | Parsed WPI by state. Shape: 8 rows × 27 cols |
+| `clean_w5b` | DataFrame | `clean_abs_table()` | WPI_Table5b.xlsx, filtered `["2024":]` | Parsed WPI by industry. Shape: 8 rows × 132 cols |
+| `combined` | DataFrame | Table 6 section | `clean_t6` | Two-column frame: Headline CPI YoY % vs Trimmed Mean YoY %. Used for rebate illusion analysis |
+| `annual_aus` | Series | Table 1 section | `clean_t1`, col index [9] | National monthly CPI annual % change. Available Apr-2025 to Mar-2026 (12 obs) |
+| `cat_df` | Series | Table 11 section | `combined_t11` | Average annual % change per expenditure group, averaged across all 8 cities at latest period (Mar-2026). Index = group label, values = float % |
+| `sub_df` | Series | Sub-item section | `combined_t11` | Average annual % change per sub-item, averaged across cities with ≥2 observations at latest period. Sorted descending |
+| `top10` | Series | Sub-item section | `sub_df` | Top 10 fastest-rising sub-items. Slice of `sub_df.head(10)` |
+| `overall` | dict → Series | Table 11/city section | `combined_t11` | Overall annual CPI % change per city at latest period. Keys = city names, values = float % |
+| `city_series` | Series | City section | `overall` | `pd.Series(overall).sort_values(ascending=False)` — used for bar chart |
+| `heatmap_data` | dict of dicts | City section | `combined_t11` | Nested dict: city → {category → annual % change}. Used to build heatmap |
+| `heat_df` | DataFrame | City section | `heatmap_data` | `pd.DataFrame(heatmap_data).T` — cities as rows, categories as columns |
+| `wpi_private` | Series | WPI Table 1 section | `clean_w1`, `iloc[:, 21]` | Private sector WPI annual % change, Seasonally Adjusted. 8 quarterly obs |
+| `wpi_public` | Series | WPI Table 1 section | `clean_w1`, `iloc[:, 22]` | Public sector WPI annual % change, Seasonally Adjusted. 8 quarterly obs |
+| `wpi_combined` | Series | WPI Table 1 section | `clean_w1`, `iloc[:, 23]` | Combined (Private + Public) WPI annual % change, Seasonally Adjusted. **Primary WPI series used in gap analysis** |
+| `industry_df` | Series | Industry section | `clean_w5b`, cols 113–130 | Latest (Dec-2025) annual % change per industry — Private and Public combined. Sorted descending |
+| `state_df` | Series | State section | `clean_w2b`, cols 18–25 | Latest (Dec-2025) annual % change per state. Sorted ascending |
+| `cpi_annual` (quarterly) | Series | Gap chart section | `cpi_table17.xlsx`, `iloc[:, 8]` | Quarterly CPI annual % change computed via `pct_change(4)` on Table 17 index numbers. Filtered to `"2024":"2025-12"` (8 obs). Standard ABS methodology |
+| `gap_df` | DataFrame | Gap chart section | `cpi_annual` + `wpi_combined` | Inner join on quarterly date. Three columns: CPI (%), WPI (%), Real Wage Gap (WPI minus CPI, percentage points). 8 obs: Mar-2024 to Dec-2025 |
+| `national_cpi` | float | Industry/State sections | Hardcoded | Single CPI benchmark used for industry/state snapshot comparisons. Set to `3.8` (monthly Dec-2025 CPI from Table 1). **Note:** Gap chart uses quarterly CPI (3.6%) — see [README §9 Methodology Notes](README.md#9-methodology-notes) for explanation |
+| `INDUSTRIES_GRID` | dict | Industry loop section | — | Maps 18 industry labels to column index positions in `clean_w5b` (cols 113–130). Used for time-series loop and grid charts |
+| `STATES_IDX` | dict | State gap section | — | Maps 8 state/territory labels to column index positions in `clean_w2b` (cols 18–25) |
 
 ---
 
